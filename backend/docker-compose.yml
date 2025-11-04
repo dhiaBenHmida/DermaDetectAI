@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  DermaDetectAI-ai-backend:
+    build: .
+    container_name: DermaDetectAI-ai-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_MEDGEMMA_MODEL_ID=google/medgemma-4b-it
+      - HF_DERM_FOUNDATION_MODEL_ID=google/derm-foundation
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - REDIS_HOST=DermaDetectAI-redis-1
+      - REDIS_PORT=6379
+    volumes:
+      - /opt/DermaDetectAI/models:/app/models
+      - /opt/DermaDetectAI/logs:/app/logs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    command: python main.py
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: DermaDetectAI-redis-1
+    ports:
+      - "6379:6379"
+    restart: unless-stopped 
